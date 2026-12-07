@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 뒤쪽 카드 -->
+    <path
+        android:fillColor="#88FFFFFF"
+        android:pathData="M40,34h32a4,4 0,0 1,4 4v30a4,4 0,0 1,-4 4h-32a4,4 0,0 1,-4 -4v-30a4,4 0,0 1,4 -4z" />
+    <!-- 앞쪽 사진 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M34,40h32a4,4 0,0 1,4 4v30a4,4 0,0 1,-4 4h-32a4,4 0,0 1,-4 -4v-30a4,4 0,0 1,4 -4z" />
+    <!-- 산 -->
+    <path
+        android:fillColor="#FF3D5AFE"
+        android:pathData="M36,72l10,-14l7,9l5,-6l10,11z" />
+    <!-- 해 -->
+    <path
+        android:fillColor="#FFFFB300"
+        android:pathData="M58,50m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+</vector>

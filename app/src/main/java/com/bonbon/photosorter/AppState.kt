@@ -1,0 +1,139 @@
+package com.bonbon.photosorter
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+
+sealed interface Screen {
+    data object Home : Screen
+    /** day == null 이면 날짜 상관없이 아직 안 본 사진 전체 */
+    data class Sort(val day: LocalDate?) : Screen
+    data object Trash : Screen
+    data object Albums : Screen
+    data class AlbumDetail(val name: String) : Screen
+}
+
+class AppState(private val ctx: Context) {
+    private val store = Store(ctx)
+
+    var hasAccess by mutableStateOf(PhotoRepo.hasAccess(ctx))
+    var loaded by mutableStateOf(false)
+    var photos by mutableStateOf<List<Photo>>(emptyList())
+        private set
+    var byDay by mutableStateOf<Map<LocalDate, List<Photo>>>(emptyMap())
+        private set
+    var trash by mutableStateOf(store.trash)
+        private set
+    var reviewed by mutableStateOf(store.reviewed)
+        private set
+    var albums by mutableStateOf(store.albums)
+        private set
+    var picks by mutableStateOf<List<LocalDate>>(emptyList())
+        private set
+    var screen by mutableStateOf<Screen>(Screen.Home)
+
+    fun refresh(scope: CoroutineScope) {
+        hasAccess = PhotoRepo.hasAccess(ctx)
+        if (!hasAccess) {
+            loaded = true
+            return
+        }
+        scope.launch {
+            val list = withContext(Dispatchers.IO) { runCatching { PhotoRepo.load(ctx) }.getOrDefault(emptyList()) }
+            setPhotos(list)
+            picks = PhotoRepo.todayPicks(store, list, reviewed)
+            loaded = true
+        }
+    }
+
+    private fun setPhotos(list: List<Photo>) {
+        photos = list
+        byDay = list.groupBy { it.day }
+        val ids = list.mapTo(HashSet()) { it.id }
+        if (trash.any { it !in ids }) {
+            trash = trash.filterTo(HashSet()) { it in ids }
+            store.trash = trash
+        }
+    }
+
+    fun remainingOn(day: LocalDate): Int = byDay[day].orEmpty().count { it.id !in reviewed }
+
+    fun reroll() {
+        picks = PhotoRepo.todayPicks(store, photos, reviewed, force = true)
+    }
+
+    private fun markReviewed(id: Long) {
+        reviewed = reviewed + id
+        store.reviewed = reviewed
+    }
+
+    private fun removeFromTrash(id: Long) {
+        if (id in trash) {
+            trash = trash - id
+            store.trash = trash
+        }
+    }
+
+    fun toTrash(id: Long) {
+        trash = trash + id
+        store.trash = trash
+        markReviewed(id)
+    }
+
+    fun keep(id: Long) {
+        removeFromTrash(id)
+        markReviewed(id)
+    }
+
+    fun addToAlbum(name: String, id: Long) {
+        val m = LinkedHashMap(albums)
+        m[name] = m[name].orEmpty() + id
+        albums = m
+        store.albums = m
+        removeFromTrash(id)
+        markReviewed(id)
+    }
+
+    fun createAlbum(name: String) {
+        if (name in albums) return
+        val m = LinkedHashMap(albums)
+        m[name] = emptySet()
+        albums = m
+        store.albums = m
+    }
+
+    fun deleteAlbum(name: String) {
+        val m = LinkedHashMap(albums)
+        m.remove(name)
+        albums = m
+        store.albums = m
+    }
+
+    fun removeFromAlbum(name: String, id: Long) {
+        val m = LinkedHashMap(albums)
+        m[name] = m[name].orEmpty() - id
+        albums = m
+        store.albums = m
+    }
+
+    /** 휴지통에서 꺼내면 다시 '안 본 사진'으로 돌아감 */
+    fun restore(id: Long) {
+        removeFromTrash(id)
+        reviewed = reviewed - id
+        store.reviewed = reviewed
+    }
+
+    fun onDeleted(ids: Set<Long>) {
+        trash = trash - ids
+        store.trash = trash
+        reviewed = reviewed - ids
+        store.reviewed = reviewed
+        setPhotos(photos.filter { it.id !in ids })
+    }
+}

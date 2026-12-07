@@ -1,0 +1,351 @@
+package com.bonbon.photosorter
+
+import android.app.Activity
+import android.provider.MediaStore
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import java.time.LocalDate
+
+@Composable
+fun Thumb(photo: Photo?, modifier: Modifier = Modifier) {
+    Box(modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        if (photo != null) {
+            AsyncImage(
+                model = photo.uri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Composable
+fun TopRow(title: String, onBack: () -> Unit, action: @Composable () -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = onBack) { Text("← 뒤로") }
+        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        action()
+    }
+}
+
+@Composable
+fun HomeScreen(s: AppState) {
+    val ctx = LocalContext.current
+    val unreviewed = s.photos.count { it.id !in s.reviewed }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Text("사진 정리", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(
+                "전체 ${s.photos.size}장 · 정리 완료 ${s.photos.size - unreviewed}장",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "오늘의 무작위 날짜",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { s.reroll() }) { Text("🎲 다시 뽑기") }
+            }
+        }
+        if (!s.loaded) {
+            item {
+                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+        } else if (s.picks.isEmpty()) {
+            item { Text("정리할 사진이 없어요 🎉") }
+        }
+        items(s.picks) { day -> DayCard(s, day) }
+
+        item {
+            Card(onClick = { s.screen = Screen.Sort(null) }, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("전체 사진 정리하기", style = MaterialTheme.typography.titleMedium)
+                    Text("아직 안 본 사진 ${unreviewed}장 (최신순)")
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Card(onClick = { s.screen = Screen.Trash }, modifier = Modifier.weight(1f)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("🗑 휴지통", style = MaterialTheme.typography.titleMedium)
+                        Text("${s.trash.size}장")
+                    }
+                }
+                Card(onClick = { s.screen = Screen.Albums }, modifier = Modifier.weight(1f)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("📁 앨범", style = MaterialTheme.typography.titleMedium)
+                        Text("${s.albums.size}개")
+                    }
+                }
+            }
+        }
+        item {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "매일 오전 9시쯤, 과거 사진 중 무작위로 고른 날짜 3개가 각각 따로 알림으로 와요.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = {
+                if (!PhotoRepo.canNotify(ctx)) {
+                    Toast.makeText(ctx, "알림 권한이 꺼져 있어요. 설정에서 켜 주세요.", Toast.LENGTH_LONG).show()
+                } else {
+                    Notifier.post(ctx, s.picks) { s.remainingOn(it) }
+                }
+            }) { Text("🔔 지금 알림 받아보기") }
+        }
+    }
+}
+
+@Composable
+fun DayCard(s: AppState, day: LocalDate) {
+    val list = s.byDay[day].orEmpty()
+    val left = s.remainingOn(day)
+    Card(onClick = { s.screen = Screen.Sort(day) }, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Thumb(list.firstOrNull { it.id !in s.reviewed } ?: list.firstOrNull(), Modifier.size(72.dp))
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text(day.pretty(), style = MaterialTheme.typography.titleMedium)
+                Text(if (left == 0) "정리 완료 ✓" else "사진 ${list.size}장 · 남은 ${left}장")
+            }
+        }
+    }
+}
+
+@Composable
+fun TrashScreen(s: AppState) {
+    val ctx = LocalContext.current
+    val trashed = s.photos.filter { it.id in s.trash }
+    var pending by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { r ->
+        if (r.resultCode == Activity.RESULT_OK) {
+            s.onDeleted(pending)
+            Toast.makeText(ctx, "${pending.size}장을 삭제했어요", Toast.LENGTH_SHORT).show()
+        }
+        pending = emptySet()
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        TopRow("휴지통 ${trashed.size}장", onBack = { s.screen = Screen.Home })
+        Text(
+            "사진을 누르면 휴지통에서 꺼내져요. 아래 버튼을 누르기 전까지는 실제로 지워지지 않아요.",
+            modifier = Modifier.padding(horizontal = 16.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(100.dp),
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(trashed, key = { it.id }) { p ->
+                Thumb(p, Modifier.aspectRatio(1f).clickable { s.restore(p.id) })
+            }
+        }
+        Button(
+            onClick = {
+                runCatching {
+                    val req = MediaStore.createDeleteRequest(ctx.contentResolver, trashed.map { it.uri })
+                    pending = trashed.mapTo(HashSet()) { it.id }
+                    launcher.launch(IntentSenderRequest.Builder(req.intentSender).build())
+                }.onFailure {
+                    Toast.makeText(ctx, "삭제 요청 실패: ${it.message}", Toast.LENGTH_LONG).show()
+                }
+            },
+            enabled = trashed.isNotEmpty(),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F), contentColor = Color.White),
+            modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp),
+        ) { Text("${trashed.size}장 모두 삭제하기") }
+    }
+}
+
+@Composable
+fun AlbumsScreen(s: AppState) {
+    var showNew by remember { mutableStateOf(false) }
+    val byId = remember(s.photos) { s.photos.associateBy { it.id } }
+
+    Column(Modifier.fillMaxSize()) {
+        TopRow("앨범", onBack = { s.screen = Screen.Home }) {
+            TextButton(onClick = { showNew = true }) { Text("+ 새 앨범") }
+        }
+        Text(
+            "앨범은 이 앱 안에서만 쓰는 분류예요. 갤럭시 갤러리의 사진 위치는 바뀌지 않아요.",
+            modifier = Modifier.padding(horizontal = 16.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (s.albums.isEmpty()) {
+            Text("아직 앨범이 없어요. 정리 화면에서 바로 만들 수도 있어요.", Modifier.padding(16.dp))
+        }
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(s.albums.keys.toList()) { name ->
+                val photos = s.albums[name].orEmpty().mapNotNull { byId[it] }
+                Card(onClick = { s.screen = Screen.AlbumDetail(name) }, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Thumb(photos.maxByOrNull { it.taken }, Modifier.size(64.dp))
+                        Spacer(Modifier.width(16.dp))
+                        Column {
+                            Text(name, style = MaterialTheme.typography.titleMedium)
+                            Text("${photos.size}장")
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (showNew) {
+        NewAlbumDialog(onDismiss = { showNew = false }) {
+            s.createAlbum(it)
+            showNew = false
+        }
+    }
+}
+
+@Composable
+fun AlbumDetailScreen(s: AppState, name: String) {
+    val photos = remember(s.photos, s.albums) {
+        val ids = s.albums[name].orEmpty()
+        s.photos.filter { it.id in ids }
+    }
+    var toRemove by remember { mutableStateOf<Photo?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize()) {
+        TopRow("$name (${photos.size})", onBack = { s.screen = Screen.Albums }) {
+            TextButton(onClick = { confirmDelete = true }) { Text("앨범 삭제") }
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(110.dp),
+            contentPadding = PaddingValues(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(photos, key = { it.id }) { p ->
+                Thumb(p, Modifier.aspectRatio(1f).clickable { toRemove = p })
+            }
+        }
+    }
+    toRemove?.let { p ->
+        AlertDialog(
+            onDismissRequest = { toRemove = null },
+            title = { Text("앨범에서 뺄까요?") },
+            text = { Text("사진 자체는 지워지지 않아요.") },
+            confirmButton = {
+                TextButton(onClick = { s.removeFromAlbum(name, p.id); toRemove = null }) { Text("빼기") }
+            },
+            dismissButton = { TextButton(onClick = { toRemove = null }) { Text("취소") } },
+        )
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("'$name' 앨범을 삭제할까요?") },
+            text = { Text("앨범만 사라지고 사진은 그대로 남아요.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    s.deleteAlbum(name)
+                    confirmDelete = false
+                    s.screen = Screen.Albums
+                }) { Text("삭제") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("취소") } },
+        )
+    }
+}
+
+@Composable
+fun NewAlbumDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("새 앨범") },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                label = { Text("앨범 이름") },
+            )
+        },
+        confirmButton = {
+            TextButton(enabled = name.isNotBlank(), onClick = { onCreate(name.trim()) }) { Text("만들기") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } },
+    )
+}
+
+@Composable
+fun WhiteOutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+    ) { Text(text, maxLines = 1) }
+}
