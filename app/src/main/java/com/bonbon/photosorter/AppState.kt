@@ -46,13 +46,13 @@ class AppState(private val ctx: Context) {
         }
         scope.launch {
             val list = withContext(Dispatchers.IO) { runCatching { PhotoRepo.load(ctx) }.getOrDefault(emptyList()) }
-            setPhotos(list)
+            applyPhotos(list)
             picks = PhotoRepo.todayPicks(store, list, reviewed)
             loaded = true
         }
     }
 
-    private fun setPhotos(list: List<Photo>) {
+    private fun applyPhotos(list: List<Photo>) {
         photos = list
         byDay = list.groupBy { it.day }
         val ids = list.mapTo(HashSet()) { it.id }
@@ -134,6 +134,6 @@ class AppState(private val ctx: Context) {
         store.trash = trash
         reviewed = reviewed - ids
         store.reviewed = reviewed
-        setPhotos(photos.filter { it.id !in ids })
+        applyPhotos(photos.filter { it.id !in ids })
     }
 }
