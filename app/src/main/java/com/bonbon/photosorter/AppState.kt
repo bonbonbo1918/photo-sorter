@@ -34,6 +34,8 @@ class AppState(private val ctx: Context) {
         private set
     var albums by mutableStateOf(store.albums)
         private set
+    var freedBytes by mutableStateOf(store.freedBytes)
+        private set
     var picks by mutableStateOf<List<LocalDate>>(emptyList())
         private set
     var screen by mutableStateOf<Screen>(Screen.Home)
@@ -130,6 +132,8 @@ class AppState(private val ctx: Context) {
     }
 
     fun onDeleted(ids: Set<Long>) {
+        freedBytes += photos.filter { it.id in ids }.sumOf { it.size }
+        store.freedBytes = freedBytes
         trash = trash - ids
         store.trash = trash
         reviewed = reviewed - ids

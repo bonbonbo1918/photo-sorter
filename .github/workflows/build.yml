@@ -33,7 +33,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: 사진 정리 앱 v${{ github.run_number }}
+          name: 추억정리 v${{ github.run_number }}
           body: 폰에서 아래 photo-sorter.apk 를 눌러 받은 뒤 설치하세요.
           files: photo-sorter.apk
           make_latest: true

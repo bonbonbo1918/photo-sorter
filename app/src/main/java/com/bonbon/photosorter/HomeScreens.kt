@@ -90,9 +90,9 @@ fun HomeScreen(s: AppState) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("사진 정리", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("추억정리", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(
-                "전체 ${s.photos.size}장 · 정리 완료 ${s.photos.size - unreviewed}장",
+                "전체 ${s.photos.size}장 · 정리 완료 ${s.photos.size - unreviewed}장 · 줄인 용량 ${s.freedBytes.toMb()}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -130,7 +130,7 @@ fun HomeScreen(s: AppState) {
                 Card(onClick = { s.screen = Screen.Trash }, modifier = Modifier.weight(1f)) {
                     Column(Modifier.padding(16.dp)) {
                         Text("🗑 휴지통", style = MaterialTheme.typography.titleMedium)
-                        Text("${s.trash.size}장")
+                        Text("${s.trash.size}장 · ${s.photos.filter { it.id in s.trash }.sumOf { it.size }.toMb()}")
                     }
                 }
                 Card(onClick = { s.screen = Screen.Albums }, modifier = Modifier.weight(1f)) {
@@ -183,14 +183,15 @@ fun TrashScreen(s: AppState) {
         ActivityResultContracts.StartIntentSenderForResult()
     ) { r ->
         if (r.resultCode == Activity.RESULT_OK) {
+            val bytes = s.photos.filter { it.id in pending }.sumOf { it.size }
             s.onDeleted(pending)
-            Toast.makeText(ctx, "${pending.size}장을 삭제했어요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "${pending.size}장 삭제 · ${bytes.toMb()} 줄였어요", Toast.LENGTH_SHORT).show()
         }
         pending = emptySet()
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopRow("휴지통 ${trashed.size}장", onBack = { s.screen = Screen.Home })
+        TopRow("휴지통 ${trashed.size}장 · ${trashed.sumOf { it.size }.toMb()}", onBack = { s.screen = Screen.Home })
         Text(
             "사진을 누르면 휴지통에서 꺼내져요. 아래 버튼을 누르기 전까지는 실제로 지워지지 않아요.",
             modifier = Modifier.padding(horizontal = 16.dp),
@@ -220,7 +221,7 @@ fun TrashScreen(s: AppState) {
             enabled = trashed.isNotEmpty(),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F), contentColor = Color.White),
             modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp),
-        ) { Text("${trashed.size}장 모두 삭제하기") }
+        ) { Text("${trashed.size}장 모두 삭제하기 (${trashed.sumOf { it.size }.toMb()})") }
     }
 }
 

@@ -24,7 +24,7 @@ object Notifier {
     private const val CHANNEL = "daily_pick"
 
     fun createChannel(ctx: Context) {
-        val ch = NotificationChannel(CHANNEL, "오늘의 사진 정리", NotificationManager.IMPORTANCE_DEFAULT)
+        val ch = NotificationChannel(CHANNEL, "오늘의 추억정리", NotificationManager.IMPORTANCE_DEFAULT)
         ch.description = "매일 무작위로 고른 날짜의 사진을 정리하라고 알려줘요"
         ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
     }

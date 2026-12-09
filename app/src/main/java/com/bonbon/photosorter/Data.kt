@@ -16,7 +16,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-data class Photo(val id: Long, val uri: Uri, val taken: Long, val day: LocalDate)
+data class Photo(val id: Long, val uri: Uri, val taken: Long, val day: LocalDate, val size: Long)
+
+/** 바이트를 MB 문자열로 (예: 12.3 MB) */
+fun Long.toMb(): String = String.format(Locale.US, "%.1f MB", this / 1024.0 / 1024.0)
 
 private val dayFormatter = DateTimeFormatter.ofPattern("yyyy년 M월 d일 (E)", Locale.KOREAN)
 fun LocalDate.pretty(): String = format(dayFormatter)
@@ -60,6 +63,11 @@ class Store(context: Context) {
             v.forEach { (name, ids) -> obj.put("a_$name", JSONArray(ids.toList())) }
             p.edit().putString("albums", obj.toString()).apply()
         }
+
+    /** 지금까지 삭제해서 줄인 용량(바이트) */
+    var freedBytes: Long
+        get() = p.getLong("freed_bytes", 0L)
+        set(v) = p.edit().putLong("freed_bytes", v).apply()
 
     val picksDate: String? get() = p.getString("picks_date", null)
 
@@ -110,6 +118,7 @@ object PhotoRepo {
             MediaStore.Images.Media._ID,
             MediaStore.MediaColumns.DATE_TAKEN,
             MediaStore.MediaColumns.DATE_ADDED,
+            MediaStore.MediaColumns.SIZE,
         )
         val zone = ZoneId.systemDefault()
         ctx.contentResolver.query(
@@ -119,12 +128,14 @@ object PhotoRepo {
             val iId = c.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
             val iTaken = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_TAKEN)
             val iAdded = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED)
+            val iSize = c.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
             while (c.moveToNext()) {
                 val id = c.getLong(iId)
                 var t = if (c.isNull(iTaken)) 0L else c.getLong(iTaken)
                 if (t <= 0L) t = c.getLong(iAdded) * 1000L
                 val day = Instant.ofEpochMilli(t).atZone(zone).toLocalDate()
-                result += Photo(id, ContentUris.withAppendedId(collection, id), t, day)
+                val size = if (c.isNull(iSize)) 0L else c.getLong(iSize)
+                result += Photo(id, ContentUris.withAppendedId(collection, id), t, day, size)
             }
         }
         return result
