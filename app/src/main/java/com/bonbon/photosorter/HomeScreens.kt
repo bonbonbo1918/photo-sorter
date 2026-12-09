@@ -11,6 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -79,6 +81,7 @@ fun TopRow(title: String, onBack: () -> Unit, action: @Composable () -> Unit = {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(s: AppState) {
     val ctx = LocalContext.current
@@ -91,10 +94,22 @@ fun HomeScreen(s: AppState) {
     ) {
         item {
             Text("추억정리", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(
-                "추억 ${s.photos.size}장 · 정리한 추억 ${s.photos.size - unreviewed}장 · 정리 용량 ${s.freedBytes.toMb()}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // 항목 하나가 중간에서 잘리지 않게, 자리가 모자라면 항목 통째로 다음 줄로 넘김
+            val parts = listOf(
+                "추억 ${s.photos.size}장",
+                "정리한 추억 ${s.photos.size - unreviewed}장",
+                "정리된 추억 무게 ${s.freedBytes.toMb()}",
             )
+            FlowRow {
+                parts.forEachIndexed { i, part ->
+                    Text(
+                        if (i < parts.lastIndex) "$part · " else part,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
