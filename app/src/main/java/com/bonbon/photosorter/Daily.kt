@@ -25,7 +25,7 @@ object Notifier {
 
     fun createChannel(ctx: Context) {
         val ch = NotificationChannel(CHANNEL, "오늘의 추억정리", NotificationManager.IMPORTANCE_DEFAULT)
-        ch.description = "매일 무작위로 고른 날짜의 사진을 정리하라고 알려줘요"
+        ch.description = "매일 무작위로 고른 날짜의 추억을 정리하라고 알려줘요"
         ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
     }
 
@@ -47,7 +47,7 @@ object Notifier {
             val n = NotificationCompat.Builder(ctx, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle("📷 ${day.pretty()}")
-                .setContentText("이날 찍은 사진 ${remaining(day)}장을 정리해 볼까요?")
+                .setContentText("이날 찍은 추억 ${remaining(day)}장을 정리해 볼까요?")
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .build()

@@ -75,7 +75,7 @@ fun SortScreen(s: AppState, day: LocalDate?) {
         if (queue == null && s.loaded) queue = buildQueue(false)
     }
 
-    val title = day?.pretty() ?: "전체 사진"
+    val title = day?.pretty() ?: "전체 추억"
 
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -354,7 +354,7 @@ private fun DoneView(s: AppState, title: String, wasEmpty: Boolean, onAgain: () 
             WhiteOutlinedButton("휴지통 확인하기", onClick = { s.screen = Screen.Trash }, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
         }
-        WhiteOutlinedButton("이 날 사진 다시 보기", onClick = onAgain, modifier = Modifier.fillMaxWidth())
+        WhiteOutlinedButton("이 날 추억 다시 보기", onClick = onAgain, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         Button(onClick = { s.screen = Screen.Home }, modifier = Modifier.fillMaxWidth()) { Text("홈으로") }
     }

@@ -131,13 +131,13 @@ fun PermissionScreen(onRequest: () -> Unit) {
         Text("📷", style = MaterialTheme.typography.displayMedium)
         Spacer(Modifier.height(16.dp))
         Text(
-            "사진을 정리하려면\n사진 접근 권한이 필요해요",
+            "추억을 정리하려면\n추억 접근 권한이 필요해요",
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "'모두 허용'을 고르면 모든 사진을 정리할 수 있어요.\n알림 권한도 허용하면 매일 정리할 날짜를 알려드려요.",
+            "'모두 허용'을 고르면 모든 추억을 정리할 수 있어요.\n알림 권한도 허용하면 매일 정리할 날짜를 알려드려요.",
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))

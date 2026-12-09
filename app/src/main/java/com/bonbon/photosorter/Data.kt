@@ -18,8 +18,8 @@ import java.util.Locale
 
 data class Photo(val id: Long, val uri: Uri, val taken: Long, val day: LocalDate, val size: Long)
 
-/** 바이트를 MB 문자열로 (예: 12.3 MB) */
-fun Long.toMb(): String = String.format(Locale.US, "%.1f MB", this / 1024.0 / 1024.0)
+/** 바이트를 MB 문자열로 (소수점 없이, 예: 486 MB) */
+fun Long.toMb(): String = "${this / (1024L * 1024L)} MB"
 
 private val dayFormatter = DateTimeFormatter.ofPattern("yyyy년 M월 d일 (E)", Locale.KOREAN)
 fun LocalDate.pretty(): String = format(dayFormatter)

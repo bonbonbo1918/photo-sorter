@@ -92,7 +92,7 @@ fun HomeScreen(s: AppState) {
         item {
             Text("추억정리", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(
-                "전체 ${s.photos.size}장 · 정리 완료 ${s.photos.size - unreviewed}장 · 줄인 용량 ${s.freedBytes.toMb()}",
+                "추억 ${s.photos.size}장 · 정리한 추억 ${s.photos.size - unreviewed}장 · 정리 용량 ${s.freedBytes.toMb()}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -113,15 +113,15 @@ fun HomeScreen(s: AppState) {
                 }
             }
         } else if (s.picks.isEmpty()) {
-            item { Text("정리할 사진이 없어요 🎉") }
+            item { Text("정리할 추억이 없어요 🎉") }
         }
         items(s.picks) { day -> DayCard(s, day) }
 
         item {
             Card(onClick = { s.screen = Screen.Sort(null) }, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("전체 사진 정리하기", style = MaterialTheme.typography.titleMedium)
-                    Text("아직 안 본 사진 ${unreviewed}장 (최신순)")
+                    Text("전체 추억 정리하기", style = MaterialTheme.typography.titleMedium)
+                    Text("아직 안 본 추억 ${unreviewed}장 (최신순)")
                 }
             }
         }
@@ -144,7 +144,7 @@ fun HomeScreen(s: AppState) {
         item {
             Spacer(Modifier.height(8.dp))
             Text(
-                "매일 오전 9시쯤, 과거 사진 중 무작위로 고른 날짜 3개가 각각 따로 알림으로 와요.",
+                "매일 오전 9시쯤, 과거 추억 중 무작위로 고른 날짜 3개가 각각 따로 알림으로 와요.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             TextButton(onClick = {
@@ -168,7 +168,7 @@ fun DayCard(s: AppState, day: LocalDate) {
             Spacer(Modifier.width(16.dp))
             Column {
                 Text(day.pretty(), style = MaterialTheme.typography.titleMedium)
-                Text(if (left == 0) "정리 완료 ✓" else "사진 ${list.size}장 · 남은 ${left}장")
+                Text(if (left == 0) "정리 완료 ✓" else "추억 ${list.size}장 · 남은 ${left}장")
             }
         }
     }
@@ -193,7 +193,7 @@ fun TrashScreen(s: AppState) {
     Column(Modifier.fillMaxSize()) {
         TopRow("휴지통 ${trashed.size}장 · ${trashed.sumOf { it.size }.toMb()}", onBack = { s.screen = Screen.Home })
         Text(
-            "사진을 누르면 휴지통에서 꺼내져요. 아래 버튼을 누르기 전까지는 실제로 지워지지 않아요.",
+            "추억을 누르면 휴지통에서 꺼내져요. 아래 버튼을 누르기 전까지는 실제로 지워지지 않아요.",
             modifier = Modifier.padding(horizontal = 16.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -235,7 +235,7 @@ fun AlbumsScreen(s: AppState) {
             TextButton(onClick = { showNew = true }) { Text("+ 새 앨범") }
         }
         Text(
-            "앨범은 이 앱 안에서만 쓰는 분류예요. 갤럭시 갤러리의 사진 위치는 바뀌지 않아요.",
+            "앨범은 이 앱 안에서만 쓰는 분류예요. 갤럭시 갤러리의 추억 위치는 바뀌지 않아요.",
             modifier = Modifier.padding(horizontal = 16.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -297,7 +297,7 @@ fun AlbumDetailScreen(s: AppState, name: String) {
         AlertDialog(
             onDismissRequest = { toRemove = null },
             title = { Text("앨범에서 뺄까요?") },
-            text = { Text("사진 자체는 지워지지 않아요.") },
+            text = { Text("추억 자체는 지워지지 않아요.") },
             confirmButton = {
                 TextButton(onClick = { s.removeFromAlbum(name, p.id); toRemove = null }) { Text("빼기") }
             },
@@ -308,7 +308,7 @@ fun AlbumDetailScreen(s: AppState, name: String) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("'$name' 앨범을 삭제할까요?") },
-            text = { Text("앨범만 사라지고 사진은 그대로 남아요.") },
+            text = { Text("앨범만 사라지고 추억은 그대로 남아요.") },
             confirmButton = {
                 TextButton(onClick = {
                     s.deleteAlbum(name)
