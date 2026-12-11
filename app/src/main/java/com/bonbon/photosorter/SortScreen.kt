@@ -18,6 +18,20 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.onSizeChanged
+import java.util.Locale
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -175,8 +189,6 @@ private class LastAction(
 
 private enum class Act { TRASH, KEEP, ALBUM, PREV, UNDO }
 
-private class Stamp(val act: Act, val text: String, val color: Color, val serial: Long)
-
 // 동작마다 다른 진동
 private fun View.buzz(act: Act) {
     val type = when (act) {
@@ -204,81 +216,105 @@ private fun SortContent(
     val view = LocalView.current
     val ox = remember { Animatable(0f) }
     val oy = remember { Animatable(0f) }
-    val enter = remember { Animatable(1f) }      // 다음 사진이 천천히 나타나는 정도
+    val enter = remember { Animatable(1f) }          // 다음 카드가 나타나는 정도 (흐림 → 선명)
     var busy by remember { mutableStateOf(false) }
-    var armed by remember { mutableStateOf<Act?>(null) }   // 기준선을 넘은 방향
-    var stamp by remember { mutableStateOf<Stamp?>(null) }  // 가운데 큰 글씨
+    var armed by remember { mutableStateOf<Act?>(null) } // 놓으면 실행될 동작
+    var lastLabel by remember { mutableStateOf("") }
+    var undoSerial by remember { mutableLongStateOf(0L) }
     var undoVisible by remember { mutableStateOf(false) }
-    var stampSerial by remember { mutableLongStateOf(0L) }
-    var thX by remember { mutableFloatStateOf(300f) }
-    var thY by remember { mutableFloatStateOf(300f) }
+    var boxW by remember { mutableFloatStateOf(1000f) }
+    var boxH by remember { mutableFloatStateOf(1600f) }
 
-    LaunchedEffect(stampSerial) {
-        if (stampSerial != 0L) {
+    // 확대 상태 (추억이 바뀌면 원래 크기로)
+    var zoom by remember(photo.id) { mutableFloatStateOf(1f) }
+    var panX by remember(photo.id) { mutableFloatStateOf(0f) }
+    var panY by remember(photo.id) { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(undoSerial) {
+        if (undoSerial != 0L) {
             undoVisible = true
-            delay(900)
-            stamp = null
-            delay(2600)
+            delay(3000)
             undoVisible = false
         }
     }
 
-    fun showStamp(act: Act, text: String, color: Color) {
-        stampSerial = System.nanoTime()
-        stamp = Stamp(act, text, color, stampSerial)
+    fun clampPan() {
+        val maxX = (zoom - 1f) * boxW / 2f
+        val maxY = (zoom - 1f) * boxH / 2f
+        panX = panX.coerceIn(-maxX, maxX)
+        panY = panY.coerceIn(-maxY, maxY)
     }
 
-    // 사진을 천천히 밀어내고 → 잠깐 멈췄다가 → 다음 사진을 부드럽게 보여줌
-    fun fling(act: Act, toX: Float, toY: Float, label: String, color: Color, action: () -> Unit) {
+    fun animateZoomTo(target: Float, focus: Offset?) {
+        val z0 = zoom
+        val x0 = panX
+        val y0 = panY
+        val x1 = if (focus == null || target <= 1f) 0f else (focus.x - boxW / 2f) * (1f - target)
+        val y1 = if (focus == null || target <= 1f) 0f else (focus.y - boxH / 2f) * (1f - target)
+        scope.launch {
+            animate(0f, 1f, animationSpec = tween(250, easing = FastOutSlowInEasing)) { t, _ ->
+                zoom = z0 + (target - z0) * t
+                panX = x0 + (x1 - x0) * t
+                panY = y0 + (y1 - y0) * t
+            }
+            clampPan()
+        }
+    }
+
+    // 카드를 출렁임 없이 부드럽게 밀어내고, 다음 카드는 조용히 나타나게
+    fun fling(act: Act, toX: Float, toY: Float, label: String, album: String?, action: () -> Unit) {
         if (busy) return
         busy = true
         armed = null
         view.buzz(act)
-        onRecord(photo, if (act == Act.ALBUM) label.removePrefix("📁 ") else null)
-        showStamp(act, label, color)
+        onRecord(photo, album)
         scope.launch {
-            val a = launch { ox.animateTo(toX, tween(380, easing = FastOutLinearInEasing)) }
-            oy.animateTo(toY, tween(380, easing = FastOutLinearInEasing))
+            val spec = tween<Float>(300, easing = FastOutSlowInEasing)
+            val a = launch { ox.animateTo(toX, spec) }
+            oy.animateTo(toY, spec)
             a.join()
             action()
             enter.snapTo(0f)
             ox.snapTo(0f)
             oy.snapTo(0f)
             onIndex(index + 1)
-            delay(120)
-            enter.animateTo(1f, tween(320, easing = LinearOutSlowInEasing))
+            lastLabel = label
+            undoSerial = System.nanoTime()
+            enter.animateTo(1f, tween(220, easing = LinearEasing))
             busy = false
         }
     }
 
-    // 기준선을 못 넘으면 고무줄처럼 통 튕겨서 제자리로
+    // 덜 끌었으면 튕김 없이 제자리로
     fun reset() {
         armed = null
         scope.launch {
-            val spring = spring<Float>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
-            val a = launch { ox.animateTo(0f, spring) }
-            oy.animateTo(0f, spring)
+            val sp = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+            val a = launch { ox.animateTo(0f, sp) }
+            oy.animateTo(0f, sp)
             a.join()
         }
     }
 
-    val doTrash = { fling(Act.TRASH, 0f, -2600f, "🗑 휴지통으로", Red) { s.toTrash(photo.id) } }
-    val doKeep = { fling(Act.KEEP, -2200f, 0f, "✓ 보관", Green) { s.keep(photo.id) } }
+    val doTrash = { fling(Act.TRASH, ox.value * 0.5f, -boxH * 1.3f, "🗑 휴지통으로", null) { s.toTrash(photo.id) } }
+    val doKeep = { fling(Act.KEEP, -boxW * 1.4f, oy.value, "✓ 보관", null) { s.keep(photo.id) } }
     val doAlbum = { name: String ->
-        fling(Act.ALBUM, 0f, 2600f, "📁 $name", Color(0xFF5E35B1)) { s.addToAlbum(name, photo.id) }
+        fling(Act.ALBUM, 0f, boxH * 1.3f, "📁 $name", name) { s.addToAlbum(name, photo.id) }
     }
     val doPrev = {
         if (!busy && index > 0) {
             busy = true
             armed = null
             view.buzz(Act.PREV)
-            showStamp(Act.PREV, "↩ 이전 추억", Color.DarkGray)
             scope.launch {
-                ox.animateTo(900f, tween(220, easing = FastOutLinearInEasing))
+                ox.animateTo(boxW * 1.4f, tween(240, easing = FastOutSlowInEasing))
                 onIndex(index - 1)
-                ox.snapTo(-700f)
                 oy.snapTo(0f)
-                ox.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow))
+                ox.snapTo(-boxW * 0.5f)
+                enter.snapTo(0f)
+                val e = launch { enter.animateTo(1f, tween(260, easing = LinearEasing)) }
+                ox.animateTo(0f, tween(280, easing = FastOutSlowInEasing))
+                e.join()
                 busy = false
             }
         }
@@ -287,13 +323,47 @@ private fun SortContent(
         if (!busy && canUndo) {
             view.buzz(Act.UNDO)
             onUndo()
-            showStamp(Act.UNDO, "↶ 되돌렸어요", Color.DarkGray)
             undoVisible = false
             scope.launch {
                 enter.snapTo(0f)
-                ox.snapTo(0f); oy.snapTo(0f)
-                enter.animateTo(1f, tween(320, easing = LinearOutSlowInEasing))
+                ox.snapTo(0f)
+                oy.snapTo(0f)
+                enter.animateTo(1f, tween(220, easing = LinearEasing))
             }
+        }
+    }
+
+    // 왼쪽(보관)과 오른쪽(이전)은 같은 기준: 조금만 끌거나 한 번 '슥' 튕기면 넘어감
+    fun updateArmed() {
+        val thX = boxW * 0.18f
+        val thY = boxH * 0.12f
+        val x = ox.value
+        val y = oy.value
+        val now = when {
+            y < -thY && abs(y) > abs(x) -> Act.TRASH
+            x < -thX && abs(x) >= abs(y) -> Act.KEEP
+            x > thX && abs(x) >= abs(y) && index > 0 -> Act.PREV
+            else -> null
+        }
+        if (now != armed) {
+            if (now != null) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            armed = now
+        }
+    }
+
+    fun decide(vx: Float, vy: Float) {
+        val x = ox.value
+        val y = oy.value
+        val flick = 900f // 이 속도(px/초)보다 빠르게 튕기면 거리와 상관없이 넘어감
+        val horizontal = abs(x) >= abs(y)
+        when {
+            armed == Act.TRASH -> doTrash()
+            armed == Act.KEEP -> doKeep()
+            armed == Act.PREV -> doPrev()
+            !horizontal && y < 0 && vy < -flick -> doTrash()
+            horizontal && x < 0 && vx < -flick -> doKeep()
+            horizontal && x > 0 && vx > flick && index > 0 -> doPrev()
+            else -> reset()
         }
     }
 
@@ -304,47 +374,77 @@ private fun SortContent(
         Box(
             mod
                 .fillMaxWidth()
+                .clipToBounds()
+                .onSizeChanged {
+                    boxW = it.width.toFloat()
+                    boxH = it.height.toFloat()
+                }
+                // 두 번 탭: 확대 ↔ 원래대로
                 .pointerInput(photo.id) {
-                    thX = size.width * 0.22f
-                    thY = size.height * 0.14f
-                    detectDragGestures(
-                        onDrag = { change, d ->
-                            change.consume()
-                            if (busy) return@detectDragGestures
-                            scope.launch {
-                                // 손가락보다 살짝 덜 따라와서 '무게감'이 느껴지게
-                                ox.snapTo(ox.value + d.x * 0.8f)
-                                oy.snapTo(oy.value + d.y * 0.8f)
-                                val x = ox.value
-                                val y = oy.value
-                                val now = when {
-                                    y < -thY && abs(y) > abs(x) -> Act.TRASH
-                                    x < -thX && abs(x) >= abs(y) -> Act.KEEP
-                                    x > thX && abs(x) >= abs(y) && index > 0 -> Act.PREV
-                                    else -> null
-                                }
-                                if (now != armed) {
-                                    if (now != null) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                    armed = now
+                    detectTapGestures(onDoubleTap = { pos ->
+                        if (!busy) {
+                            if (zoom > 1.05f) animateZoomTo(1f, null) else animateZoomTo(2.5f, pos)
+                        }
+                    })
+                }
+                // 한 손가락: 넘기기 (확대 중이면 사진 이동) / 두 손가락: 확대
+                .pointerInput(photo.id) {
+                    val slop = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val tracker = VelocityTracker()
+                        tracker.addPosition(down.uptimeMillis, down.position)
+                        var mode = 0 // 0 = 아직 모름, 1 = 넘기기, 2 = 확대/이동
+                        var total = Offset.Zero
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.isEmpty()) break
+                            if (busy) continue
+                            if (pressed.size >= 2) {
+                                if (mode == 1) reset()
+                                mode = 2
+                                zoom = (zoom * event.calculateZoom()).coerceIn(1f, 5f)
+                                val p = event.calculatePan()
+                                panX += p.x
+                                panY += p.y
+                                clampPan()
+                                event.changes.forEach { it.consume() }
+                            } else if (zoom > 1.01f && mode != 1) {
+                                mode = 2
+                                val d = pressed[0].positionChange()
+                                panX += d.x
+                                panY += d.y
+                                clampPan()
+                                pressed[0].consume()
+                            } else if (mode != 2) {
+                                val c = pressed[0]
+                                val d = c.positionChange()
+                                total += d
+                                tracker.addPosition(c.uptimeMillis, c.position)
+                                if (mode == 0 && total.getDistance() > slop) mode = 1
+                                if (mode == 1) {
+                                    c.consume()
+                                    scope.launch {
+                                        ox.snapTo(ox.value + d.x)
+                                        oy.snapTo(oy.value + d.y)
+                                        updateArmed()
+                                    }
                                 }
                             }
-                        },
-                        onDragEnd = {
-                            when (armed) {
-                                Act.TRASH -> doTrash()
-                                Act.KEEP -> doKeep()
-                                Act.PREV -> doPrev()
-                                else -> reset()
-                            }
-                        },
-                        onDragCancel = { reset() },
-                    )
+                        }
+                        if (mode == 1) {
+                            val v = tracker.calculateVelocity()
+                            scope.launch { decide(v.x, v.y) }
+                        }
+                        if (mode == 2 && zoom < 1.05f) animateZoomTo(1f, null)
+                    }
                 },
             contentAlignment = Alignment.Center,
         ) {
-            val upP = (-oy.value / thY).coerceIn(0f, 1f)
-            val leftP = (-ox.value / thX).coerceIn(0f, 1f)
-            val rightP = if (index > 0) (ox.value / thX).coerceIn(0f, 1f) else 0f
+            val upP = (-oy.value / (boxH * 0.12f)).coerceIn(0f, 1f)
+            val leftP = (-ox.value / (boxW * 0.18f)).coerceIn(0f, 1f)
+            val rightP = if (index > 0) (ox.value / (boxW * 0.18f)).coerceIn(0f, 1f) else 0f
             val pull = maxOf(upP, leftP, rightP)
             val tint = when {
                 upP >= leftP && upP >= rightP -> Red
@@ -358,10 +458,7 @@ private fun SortContent(
                     .graphicsLayer {
                         translationX = ox.value
                         translationY = oy.value
-                        rotationZ = ox.value / 70f
-                        val sc = (1f - 0.07f * pull) * (0.9f + 0.1f * enter.value)
-                        scaleX = sc
-                        scaleY = sc
+                        rotationZ = ox.value / 60f
                         alpha = enter.value
                     },
                 contentAlignment = Alignment.Center,
@@ -370,16 +467,23 @@ private fun SortContent(
                     model = photo.uri,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = zoom
+                            scaleY = zoom
+                            translationX = panX
+                            translationY = panY
+                        },
                 )
-                // 끄는 방향 색으로 사진이 물듦 (빨강=삭제, 초록=보관)
+                // 끄는 방향 색으로 카드가 물듦 (빨강=삭제, 초록=보관)
                 if (pull > 0.05f) {
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .background(tint.copy(alpha = 0.28f * pull), RoundedCornerShape(16.dp))
+                            .background(tint.copy(alpha = 0.25f * pull), RoundedCornerShape(16.dp))
                             .border(
-                                width = (2 + 4 * pull).dp,
+                                width = (2 + 3 * pull).dp,
                                 color = tint.copy(alpha = 0.4f + 0.6f * pull),
                                 shape = RoundedCornerShape(16.dp),
                             ),
@@ -387,49 +491,33 @@ private fun SortContent(
                 }
             }
 
-            // 방향 안내 라벨: 기준선을 넘으면 커지고 진하게
-            val pop = { a: Act -> if (armed == a) 1.15f else 0.85f }
-            if (upP > 0.05f) Badge("🗑 놓으면 휴지통", Red, Modifier.align(Alignment.TopCenter).alpha(upP).scale(pop(Act.TRASH)))
-            if (leftP > 0.05f) Badge("✓ 놓으면 보관", Green, Modifier.align(Alignment.CenterEnd).alpha(leftP).scale(pop(Act.KEEP)))
-            if (rightP > 0.05f) Badge("↩ 놓으면 이전", Color.DarkGray, Modifier.align(Alignment.CenterStart).alpha(rightP).scale(pop(Act.PREV)))
+            // 방향 안내 라벨 (크기 변화 없이 진하기만 바뀜)
+            if (upP > 0.05f) Badge("🗑 놓으면 휴지통", Red, Modifier.align(Alignment.TopCenter).alpha(upP))
+            if (leftP > 0.05f) Badge("✓ 놓으면 보관", Green, Modifier.align(Alignment.CenterEnd).alpha(leftP))
+            if (rightP > 0.05f) Badge("↩ 놓으면 이전", Color.DarkGray, Modifier.align(Alignment.CenterStart).alpha(rightP))
 
-            if (inTrash || inAlbums.isNotEmpty()) {
+            if (zoom > 1.05f) {
+                Badge(
+                    "🔍 ${String.format(Locale.US, "%.1f", zoom)}배 · 두 번 탭하면 원래대로",
+                    Color(0xCC000000),
+                    Modifier.align(Alignment.BottomCenter),
+                )
+            } else if (inTrash || inAlbums.isNotEmpty()) {
                 val label = if (inTrash) "휴지통에 있음" else "앨범: " + inAlbums.joinToString(", ")
                 Badge(label, Color(0x99000000), Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
             }
 
-            // 동작 후 가운데에 크게 뜨는 확인 글씨
-            AnimatedVisibility(
-                visible = stamp != null,
-                enter = fadeIn(tween(120)) + scaleIn(tween(220), initialScale = 0.6f),
-                exit = fadeOut(tween(300)),
-                modifier = Modifier.align(Alignment.Center),
-            ) {
-                val st = stamp
-                if (st != null) {
-                    Text(
-                        st.text,
-                        color = Color.White,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .background(st.color.copy(alpha = 0.92f), RoundedCornerShape(20.dp))
-                            .padding(horizontal = 28.dp, vertical = 16.dp),
-                    )
-                }
-            }
-
-            // 되돌리기 버튼 (동작 후 몇 초간)
+            // 방금 한 동작 + 되돌리기 (화면 위쪽에 조용히 3초)
             AnimatedVisibility(
                 visible = undoVisible && canUndo,
-                enter = fadeIn() + slideInVertically { -it },
-                exit = fadeOut(),
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(250)),
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
             ) {
                 Button(
                     onClick = { doUndo() },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xEE333333), contentColor = Color.White),
-                ) { Text("↶ 방금 동작 되돌리기") }
+                ) { Text("$lastLabel  ·  ↶ 되돌리기") }
             }
         }
     }
@@ -439,7 +527,10 @@ private fun SortContent(
             TextButton(onClick = { s.screen = Screen.Home }) { Text("← 홈", color = Color.White) }
             Column(Modifier.weight(1f)) {
                 Text(title, fontWeight = FontWeight.Bold)
-                Text("${index + 1} / ${queue.size}", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "${index + 1} / ${queue.size} · 두 번 탭하면 확대",
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
             Text("🗑 ${s.trash.size}", modifier = Modifier.padding(end = 16.dp))
         }
