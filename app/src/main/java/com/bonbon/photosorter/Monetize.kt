@@ -83,7 +83,7 @@ object Monetize {
 
     private fun prefs() = app.getSharedPreferences("store", Context.MODE_PRIVATE)
 
-    private fun setPremium(v: Boolean) {
+    private fun savePremium(v: Boolean) {
         main.post {
             premium = v
             prefs().edit().putBoolean("premium", v).apply()
@@ -187,7 +187,7 @@ object Monetize {
             val owned = purchases.firstOrNull {
                 PRODUCT_ID in it.products && it.purchaseState == Purchase.PurchaseState.PURCHASED
             }
-            if (owned != null) handle(owned, announce = false) else setPremium(false)
+            if (owned != null) handle(owned, announce = false) else savePremium(false)
         }
     }
 
@@ -220,7 +220,7 @@ object Monetize {
     private fun handle(p: Purchase, announce: Boolean) {
         when (p.purchaseState) {
             Purchase.PurchaseState.PURCHASED -> {
-                setPremium(true)
+                savePremium(true)
                 if (announce) toast("고마워요! 이제 광고 없이 무제한으로 다시 뽑을 수 있어요 🎉")
                 if (!p.isAcknowledged) {
                     val params = AcknowledgePurchaseParams.newBuilder().setPurchaseToken(p.purchaseToken).build()
