@@ -79,6 +79,37 @@ class Store(context: Context) {
     fun savePicks(date: String, days: List<LocalDate>) {
         p.edit().putString("picks_date", date).putString("picks", days.joinToString(",")).apply()
     }
+
+    /** 오늘 다시 뽑기를 한 횟수 (날짜가 바뀌면 0부터) */
+    fun rerollsToday(): Int =
+        if (p.getString("reroll_date", null) == LocalDate.now().toString()) p.getInt("reroll_count", 0) else 0
+
+    fun countReroll() {
+        p.edit()
+            .putString("reroll_date", LocalDate.now().toString())
+            .putInt("reroll_count", rerollsToday() + 1)
+            .apply()
+    }
+
+    /** 매일 알림 시간 (기본 오전 9시) */
+    var notifyHour: Int
+        get() = p.getInt("notify_hour", 9)
+        set(v) = p.edit().putInt("notify_hour", v).apply()
+
+    var notifyMinute: Int
+        get() = p.getInt("notify_minute", 0)
+        set(v) = p.edit().putInt("notify_minute", v).apply()
+}
+
+/** 예: 오전 9:00, 오후 10:30 */
+fun timeLabel(hour: Int, minute: Int): String {
+    val ampm = if (hour < 12) "오전" else "오후"
+    val h = when {
+        hour == 0 -> 12
+        hour > 12 -> hour - 12
+        else -> hour
+    }
+    return "$ampm $h:${minute.toString().padStart(2, '0')}"
 }
 
 object PhotoRepo {

@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
         state = AppState(applicationContext)
         Notifier.createChannel(this)
         DailyWorker.schedule(this)
+        Monetize.init(this)
         handleIntent(intent)
         setContent {
             AppTheme { AppRoot(state) }
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         state.refresh(lifecycleScope)
+        Monetize.refreshPurchases()
     }
 
     /** 알림을 눌러 들어오면 그 날짜 정리 화면으로 바로 이동 */

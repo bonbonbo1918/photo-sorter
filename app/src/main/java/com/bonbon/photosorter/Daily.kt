@@ -8,8 +8,8 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
@@ -56,31 +56,48 @@ object Notifier {
     }
 }
 
-/** 매일 오전 9시쯤 실행: 무작위 날짜 3개를 새로 뽑고 알림 3개를 띄움 */
+/** 매일 정한 시간쯤 실행: 무작위 날짜 3개를 새로 뽑고 알림 3개를 띄운 뒤, 다음 날 알림을 예약 */
 class DailyWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
     override fun doWork(): Result {
         val ctx = applicationContext
-        if (!PhotoRepo.hasAccess(ctx)) return Result.success()
-        val store = Store(ctx)
-        val reviewed = store.reviewed
-        val photos = PhotoRepo.load(ctx)
-        val days = PhotoRepo.todayPicks(store, photos, reviewed, force = true)
-        val left = photos.filter { it.id !in reviewed }.groupingBy { it.day }.eachCount()
-        Notifier.post(ctx, days) { left[it] ?: 0 }
+        runCatching {
+            if (PhotoRepo.hasAccess(ctx)) {
+                val store = Store(ctx)
+                val reviewed = store.reviewed
+                val photos = PhotoRepo.load(ctx)
+                val days = PhotoRepo.todayPicks(store, photos, reviewed, force = true)
+                val left = photos.filter { it.id !in reviewed }.groupingBy { it.day }.eachCount()
+                Notifier.post(ctx, days) { left[it] ?: 0 }
+            }
+        }
+        // 다음 날 같은 시간으로 다시 예약 (지금 작업이 끝난 뒤에 이어서)
+        enqueue(ctx, ExistingWorkPolicy.APPEND_OR_REPLACE)
         return Result.success()
     }
 
     companion object {
-        fun schedule(ctx: Context) {
+        private const val NAME = "daily_alarm"
+
+        /**
+         * 알림 예약. replace=true면 시간을 바꾼 것이니 기존 예약을 지우고 새로 잡음.
+         * 앱을 열 때는 replace=false: 이미 예약돼 있으면 그대로 둠.
+         */
+        fun schedule(ctx: Context, replace: Boolean = false) {
+            // 예전 버전의 '매일 9시 반복' 예약은 지움
+            WorkManager.getInstance(ctx).cancelUniqueWork("daily_pick")
+            enqueue(ctx, if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP)
+        }
+
+        private fun enqueue(ctx: Context, policy: ExistingWorkPolicy) {
+            val store = Store(ctx)
             val now = LocalDateTime.now()
-            var next = now.toLocalDate().atTime(9, 0)
-            if (!next.isAfter(now)) next = next.plusDays(1)
-            val delay = Duration.between(now, next).toMinutes()
-            val req = PeriodicWorkRequestBuilder<DailyWorker>(24, TimeUnit.HOURS)
-                .setInitialDelay(delay, TimeUnit.MINUTES)
+            var next = now.toLocalDate().atTime(store.notifyHour, store.notifyMinute)
+            if (!next.isAfter(now.plusMinutes(1))) next = next.plusDays(1)
+            val delay = Duration.between(now, next).toMillis()
+            val req = OneTimeWorkRequestBuilder<DailyWorker>()
+                .setInitialDelay(delay, TimeUnit.MILLISECONDS)
                 .build()
-            WorkManager.getInstance(ctx)
-                .enqueueUniquePeriodicWork("daily_pick", ExistingPeriodicWorkPolicy.KEEP, req)
+            WorkManager.getInstance(ctx).enqueueUniqueWork(NAME, policy, req)
         }
     }
 }

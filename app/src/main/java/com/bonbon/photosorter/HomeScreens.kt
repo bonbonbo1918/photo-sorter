@@ -34,11 +34,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -86,6 +89,8 @@ fun TopRow(title: String, onBack: () -> Unit, action: @Composable () -> Unit = {
 fun HomeScreen(s: AppState) {
     val ctx = LocalContext.current
     val unreviewed = s.photos.count { it.id !in s.reviewed }
+    var askAd by remember { mutableStateOf(false) }
+    var showTime by remember { mutableStateOf(false) }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -118,7 +123,17 @@ fun HomeScreen(s: AppState) {
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { s.reroll() }) { Text("🎲 다시 뽑기") }
+                TextButton(onClick = {
+                    if (s.rerollNeedsAd()) askAd = true else s.reroll()
+                }) {
+                    Text(
+                        when {
+                            Monetize.premium -> "🎲 다시 뽑기"
+                            s.freeRerollsLeft > 0 -> "🎲 다시 뽑기 (무료)"
+                            else -> "🎬 광고 보고 다시 뽑기"
+                        }
+                    )
+                }
             }
         }
         if (!s.loaded) {
@@ -159,18 +174,96 @@ fun HomeScreen(s: AppState) {
         item {
             Spacer(Modifier.height(8.dp))
             Text(
-                "매일 오전 9시쯤, 과거 추억 중 무작위로 고른 날짜 3개가 각각 따로 알림으로 와요.",
+                "매일 ${timeLabel(s.notifyHour, s.notifyMinute)}쯤, 과거 추억 중 무작위로 고른 날짜 3개가 각각 따로 알림으로 와요.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = {
-                if (!PhotoRepo.canNotify(ctx)) {
-                    Toast.makeText(ctx, "알림 권한이 꺼져 있어요. 설정에서 켜 주세요.", Toast.LENGTH_LONG).show()
-                } else {
-                    Notifier.post(ctx, s.picks) { s.remainingOn(it) }
-                }
-            }) { Text("🔔 지금 알림 받아보기") }
+            TextButton(onClick = { showTime = true }) {
+                Text("⏰ 알림 시간 설정 (${timeLabel(s.notifyHour, s.notifyMinute)})")
+            }
         }
     }
+
+    if (askAd) {
+        RerollAdDialog(
+            onDismiss = { askAd = false },
+            onWatchAd = {
+                askAd = false
+                val act = ctx.findActivity()
+                if (act == null) {
+                    s.reroll()
+                } else {
+                    Monetize.showAd(
+                        act,
+                        onReward = { s.reroll() },
+                        onUnavailable = {
+                            // 광고를 못 불러오면(인터넷 문제 등) 사용자를 막지 않고 그냥 뽑아줌
+                            Toast.makeText(ctx, "지금은 광고를 불러올 수 없어서 그냥 뽑아드렸어요.", Toast.LENGTH_SHORT).show()
+                            s.reroll()
+                        },
+                    )
+                }
+            },
+            onBuy = {
+                askAd = false
+                ctx.findActivity()?.let { Monetize.buy(it) }
+            },
+        )
+    }
+
+    if (showTime) {
+        NotifyTimeDialog(
+            hour = s.notifyHour,
+            minute = s.notifyMinute,
+            onDismiss = { showTime = false },
+            onSave = { h, m ->
+                showTime = false
+                s.setNotifyTime(h, m)
+                val msg = if (PhotoRepo.canNotify(ctx)) {
+                    "매일 ${timeLabel(h, m)}쯤 알려드릴게요."
+                } else {
+                    "시간을 저장했어요. 알림 권한이 꺼져 있으니 설정에서 켜 주세요."
+                }
+                Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+            },
+        )
+    }
+}
+
+/** 무료 다시 뽑기를 다 썼을 때: 광고 보기 또는 무제한 구매 */
+@Composable
+fun RerollAdDialog(onDismiss: () -> Unit, onWatchAd: () -> Unit, onBuy: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("오늘 무료 다시 뽑기를 다 썼어요") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("짧은 광고를 끝까지 보면 한 번 더 뽑을 수 있어요.")
+                Text(
+                    "한 번만 결제하면 광고 없이 평생 무제한으로 뽑을 수 있어요.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = onBuy, modifier = Modifier.fillMaxWidth()) {
+                    Text("✨ 무제한 구매 (${Monetize.price ?: "\$2"})")
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onWatchAd) { Text("광고 보고 뽑기") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } },
+    )
+}
+
+/** 매일 알림 시간 고르기 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NotifyTimeDialog(hour: Int, minute: Int, onDismiss: () -> Unit, onSave: (Int, Int) -> Unit) {
+    val state = rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = false)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("알림 받을 시간") },
+        text = { TimePicker(state = state) },
+        confirmButton = { TextButton(onClick = { onSave(state.hour, state.minute) }) { Text("저장") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } },
+    )
 }
 
 @Composable

@@ -39,8 +39,15 @@ class AppState(private val ctx: Context) {
     var picks by mutableStateOf<List<LocalDate>>(emptyList())
         private set
     var screen by mutableStateOf<Screen>(Screen.Home)
+    var rerollsToday by mutableStateOf(store.rerollsToday())
+        private set
+    var notifyHour by mutableStateOf(store.notifyHour)
+        private set
+    var notifyMinute by mutableStateOf(store.notifyMinute)
+        private set
 
     fun refresh(scope: CoroutineScope) {
+        rerollsToday = store.rerollsToday()
         hasAccess = PhotoRepo.hasAccess(ctx)
         if (!hasAccess) {
             loaded = true
@@ -66,8 +73,25 @@ class AppState(private val ctx: Context) {
 
     fun remainingOn(day: LocalDate): Int = byDay[day].orEmpty().count { it.id !in reviewed }
 
+    /** 남은 무료 다시 뽑기 횟수 (무제한 구매했으면 의미 없음) */
+    val freeRerollsLeft: Int get() = (Monetize.FREE_REROLLS - rerollsToday).coerceAtLeast(0)
+
+    /** 이번 다시 뽑기에 광고가 필요한지 */
+    fun rerollNeedsAd(): Boolean = !Monetize.premium && freeRerollsLeft == 0
+
     fun reroll() {
         picks = PhotoRepo.todayPicks(store, photos, reviewed, force = true)
+        store.countReroll()
+        rerollsToday = store.rerollsToday()
+    }
+
+    /** 매일 알림 시간 바꾸기 */
+    fun setNotifyTime(hour: Int, minute: Int) {
+        store.notifyHour = hour
+        store.notifyMinute = minute
+        notifyHour = hour
+        notifyMinute = minute
+        DailyWorker.schedule(ctx, replace = true)
     }
 
     private fun markReviewed(id: Long) {
