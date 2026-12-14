@@ -229,25 +229,25 @@ fun HomeScreen(s: AppState) {
     }
 }
 
-/** 무료 다시 뽑기를 다 썼을 때: 광고 보기 또는 무제한 구매 */
+/** 무료 다시 뽑기를 다 썼을 때: 광고 보기(기본) 또는 무제한 구매 */
 @Composable
 fun RerollAdDialog(onDismiss: () -> Unit, onWatchAd: () -> Unit, onBuy: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("오늘 무료 다시 뽑기를 다 썼어요") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("짧은 광고를 끝까지 보면 한 번 더 뽑을 수 있어요.")
-                Text(
-                    "한 번만 결제하면 광고 없이 평생 무제한으로 뽑을 수 있어요.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedButton(onClick = onBuy, modifier = Modifier.fillMaxWidth()) {
-                    Text("✨ 무제한 구매 (${Monetize.price ?: "\$2"})")
+                Spacer(Modifier.height(4.dp))
+                Button(onClick = onWatchAd, modifier = Modifier.fillMaxWidth()) {
+                    Text("광고 보고 뽑기")
+                }
+                TextButton(onClick = onBuy, modifier = Modifier.fillMaxWidth()) {
+                    Text("무제한 뽑기 (${Monetize.price ?: "2,000원"})")
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onWatchAd) { Text("광고 보고 뽑기") } },
+        confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } },
     )
 }
