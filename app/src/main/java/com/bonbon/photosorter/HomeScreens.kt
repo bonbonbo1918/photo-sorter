@@ -7,6 +7,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -229,27 +237,129 @@ fun HomeScreen(s: AppState) {
     }
 }
 
-/** 무료 다시 뽑기를 다 썼을 때: 광고 보기(기본) 또는 무제한 구매 */
+/** 다시 뽑기 시트 색 (아이콘과 같은 따뜻한 갈색·크림 톤) */
+private object SheetColors {
+    val darkBg = Color(0xFF2A221F)
+    val lightBg = Color(0xFFFBF7F0)
+    val brown = Color(0xFF5B4636)
+    val cream = Color(0xFFEDE7DA)
+    val gold = Color(0xFFE0B872)
+}
+
+/** 무료 다시 뽑기를 다 썼을 때: 광고 보기(기본) 또는 무제한 구매. 아래에서 올라오는 시트 */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RerollAdDialog(onDismiss: () -> Unit, onWatchAd: () -> Unit, onBuy: () -> Unit) {
-    AlertDialog(
+    val dark = isSystemInDarkTheme()
+    val bg = if (dark) SheetColors.darkBg else SheetColors.lightBg
+    val text = if (dark) SheetColors.cream else SheetColors.brown
+    val sub = text.copy(alpha = 0.65f)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("오늘 무료 다시 뽑기를 다 썼어요") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("짧은 광고를 끝까지 보면 한 번 더 뽑을 수 있어요.")
-                Spacer(Modifier.height(4.dp))
-                Button(onClick = onWatchAd, modifier = Modifier.fillMaxWidth()) {
-                    Text("광고 보고 뽑기")
-                }
-                TextButton(onClick = onBuy, modifier = Modifier.fillMaxWidth()) {
-                    Text("무제한 뽑기 (${Monetize.price ?: "2,000원"})")
+        sheetState = sheetState,
+        containerColor = bg,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // 동그란 주사위 배지
+            Box(
+                Modifier.size(64.dp).clip(CircleShape)
+                    .background(if (dark) SheetColors.brown else SheetColors.cream),
+                contentAlignment = Alignment.Center,
+            ) { Text("🎲", fontSize = 30.sp) }
+
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "오늘의 무료 뽑기를 다 썼어요",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = text,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "다른 날의 추억이 궁금하다면 한 번 더 뽑아볼까요?",
+                style = MaterialTheme.typography.bodyMedium,
+                color = sub,
+                textAlign = TextAlign.Center,
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            // ① 광고 보기 (메인)
+            Surface(
+                onClick = onWatchAd,
+                shape = RoundedCornerShape(20.dp),
+                color = if (dark) SheetColors.cream else SheetColors.brown,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("🎬", fontSize = 24.sp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "광고 보고 한 번 더",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            color = if (dark) SheetColors.brown else SheetColors.cream,
+                        )
+                        Text(
+                            "짧은 광고 1편 · 무료",
+                            fontSize = 13.sp,
+                            color = (if (dark) SheetColors.brown else SheetColors.cream).copy(alpha = 0.75f),
+                        )
+                    }
+                    Text("›", fontSize = 26.sp, color = if (dark) SheetColors.brown else SheetColors.cream)
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } },
-    )
+
+            Spacer(Modifier.height(12.dp))
+
+            // ② 무제한 구매 (보조)
+            Surface(
+                onClick = onBuy,
+                shape = RoundedCornerShape(20.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, text.copy(alpha = 0.25f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("✨", fontSize = 22.sp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("무제한 뽑기", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = text)
+                        Text("광고 없이 평생 · 한 번만 결제", fontSize = 13.sp, color = sub)
+                    }
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(SheetColors.gold.copy(alpha = if (dark) 0.25f else 0.35f))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            Monetize.price ?: "2,000원",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = text,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onDismiss) { Text("다음에 할게요", color = sub) }
+        }
+    }
 }
 
 /** 매일 알림 시간 고르기 */
