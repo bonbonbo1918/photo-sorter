@@ -1,23 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 반으로 찢어진 오래된 흑백사진 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 뒤쪽 카드 -->
-    <path
-        android:fillColor="#88FFFFFF"
-        android:pathData="M40,34h32a4,4 0,0 1,4 4v30a4,4 0,0 1,-4 4h-32a4,4 0,0 1,-4 -4v-30a4,4 0,0 1,4 -4z" />
-    <!-- 앞쪽 사진 -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M34,40h32a4,4 0,0 1,4 4v30a4,4 0,0 1,-4 4h-32a4,4 0,0 1,-4 -4v-30a4,4 0,0 1,4 -4z" />
-    <!-- 산 -->
-    <path
-        android:fillColor="#FF3D5AFE"
-        android:pathData="M36,72l10,-14l7,9l5,-6l10,11z" />
-    <!-- 해 -->
-    <path
-        android:fillColor="#FFFFB300"
-        android:pathData="M58,50m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.88" android:scaleY="0.88">
+    <group android:pivotX="33" android:pivotY="79" android:rotation="-7" android:translateX="-3" android:translateY="1">
+        <clip-path android:pathData="M33,29 L55,29 L52,33 L56,37 L53,41 L57,45 L52,49 L55,53 L51,57 L56,61 L53,65 L57,69 L52,73 L55,79 L33,79 Z" />
+        <path android:fillColor="#FFEDE7DA" android:pathData="M33,29h42v50h-42z" />
+        <path android:fillColor="#FFA8A8A8" android:pathData="M37,33h34v38h-34z" />
+        <path android:fillColor="#FFE6E6E6" android:pathData="M62,43m-4.5,0a4.5,4.5 0 1,1 9,0a4.5,4.5 0 1,1 -9,0" />
+        <path android:fillColor="#FF6F6F6F" android:pathData="M37,71v-12l9,-9l8,8l5,-5l12,12v6z" />
+        <path android:fillColor="#FF3E3E3E" android:pathData="M37,71v-6l10,-6l9,5l15,-4v11z" />
+        <path android:strokeColor="#FFFFFDF6" android:strokeWidth="1.8" android:strokeLineJoin="round" android:pathData="M55,29 L52,33 L56,37 L53,41 L57,45 L52,49 L55,53 L51,57 L56,61 L53,65 L57,69 L52,73 L55,79" />
+    </group>
+    <group android:pivotX="75" android:pivotY="79" android:rotation="7" android:translateX="3" android:translateY="1">
+        <clip-path android:pathData="M55,29 L52,33 L56,37 L53,41 L57,45 L52,49 L55,53 L51,57 L56,61 L53,65 L57,69 L52,73 L55,79 L75,79 L75,29 Z" />
+        <path android:fillColor="#FFEDE7DA" android:pathData="M33,29h42v50h-42z" />
+        <path android:fillColor="#FFA8A8A8" android:pathData="M37,33h34v38h-34z" />
+        <path android:fillColor="#FFE6E6E6" android:pathData="M62,43m-4.5,0a4.5,4.5 0 1,1 9,0a4.5,4.5 0 1,1 -9,0" />
+        <path android:fillColor="#FF6F6F6F" android:pathData="M37,71v-12l9,-9l8,8l5,-5l12,12v6z" />
+        <path android:fillColor="#FF3E3E3E" android:pathData="M37,71v-6l10,-6l9,5l15,-4v11z" />
+        <path android:strokeColor="#FFFFFDF6" android:strokeWidth="1.8" android:strokeLineJoin="round" android:pathData="M55,29 L52,33 L56,37 L53,41 L57,45 L52,49 L55,53 L51,57 L56,61 L53,65 L57,69 L52,73 L55,79" />
+    </group>
+    </group>
 </vector>
