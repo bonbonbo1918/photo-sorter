@@ -125,8 +125,8 @@ private val WarmLight = lightColorScheme(
     outlineVariant = Color(0xFFE0D5C5),
 )
 
-/** 앱 글씨 크기 배율 (1.2 = 기본보다 20% 크게). 폰 설정의 글자 크기 위에 곱해져요 */
-const val APP_FONT_SCALE = 1.2f
+/** 앱 글씨 크기 배율 (1.15 = 기본보다 15% 크게, 접은 화면에서도 버튼이 안 깨지는 정도). 폰 설정의 글자 크기 위에 곱해져요 */
+const val APP_FONT_SCALE = 1.15f
 
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {

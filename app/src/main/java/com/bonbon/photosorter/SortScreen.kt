@@ -546,12 +546,12 @@ private fun SortContent(
                 onClick = { doTrash() },
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White),
-            ) { Text("🗑 삭제") }
+            ) { Text("🗑 삭제", maxLines = 1) }
             Button(
                 onClick = { doKeep() },
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.White),
-            ) { Text("✓ 보관") }
+            ) { Text("✓ 보관", maxLines = 1) }
         }
     }
 
