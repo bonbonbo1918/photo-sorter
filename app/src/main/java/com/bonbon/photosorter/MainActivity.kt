@@ -26,14 +26,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -78,16 +77,54 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** 앱 전체 색: 아이콘과 같은 오래된 사진 느낌의 갈색·크림 톤 */
+private val WarmDark = darkColorScheme(
+    primary = Color(0xFFEDE7DA),
+    onPrimary = Color(0xFF5B4636),
+    primaryContainer = Color(0xFF5B4636),
+    onPrimaryContainer = Color(0xFFEDE7DA),
+    secondary = Color(0xFFE0B872),
+    onSecondary = Color(0xFF3B2F2A),
+    background = Color(0xFF1C1715),
+    onBackground = Color(0xFFEDE7DA),
+    surface = Color(0xFF1C1715),
+    onSurface = Color(0xFFEDE7DA),
+    surfaceVariant = Color(0xFF2A221F),
+    onSurfaceVariant = Color(0xFFA89F95),
+    surfaceContainerLowest = Color(0xFF171311),
+    surfaceContainerLow = Color(0xFF221C19),
+    surfaceContainer = Color(0xFF2A221F),
+    surfaceContainerHigh = Color(0xFF332A26),
+    surfaceContainerHighest = Color(0xFF3B312C),
+    outline = Color(0xFF6B5E55),
+    outlineVariant = Color(0xFF3F3530),
+)
+
+private val WarmLight = lightColorScheme(
+    primary = Color(0xFF5B4636),
+    onPrimary = Color(0xFFF6F1E7),
+    primaryContainer = Color(0xFFEDE3D3),
+    onPrimaryContainer = Color(0xFF5B4636),
+    secondary = Color(0xFF9A7540),
+    onSecondary = Color(0xFFFFFFFF),
+    background = Color(0xFFFBF7F0),
+    onBackground = Color(0xFF3B2F2A),
+    surface = Color(0xFFFBF7F0),
+    onSurface = Color(0xFF3B2F2A),
+    surfaceVariant = Color(0xFFF2EBE0),
+    onSurfaceVariant = Color(0xFF7A6A5E),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF7F1E8),
+    surfaceContainer = Color(0xFFF2EBE0),
+    surfaceContainerHigh = Color(0xFFEDE5D8),
+    surfaceContainerHighest = Color(0xFFE8DFD1),
+    outline = Color(0xFFB3A595),
+    outlineVariant = Color(0xFFE0D5C5),
+)
+
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val ctx = LocalContext.current
-    val scheme = when {
-        Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) WarmDark else WarmLight, content = content)
 }
 
 @Composable

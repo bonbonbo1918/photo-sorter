@@ -101,6 +101,29 @@ class Store(context: Context) {
         set(v) = p.edit().putInt("notify_minute", v).apply()
 }
 
+/** 날짜 카드 위 한 줄: 예) 7년 전 여름, 5년 전 크리스마스 이브 */
+fun memoryLabel(day: LocalDate, today: LocalDate = LocalDate.now()): String {
+    val special = when (day.monthValue to day.dayOfMonth) {
+        1 to 1 -> "새해 첫날"
+        12 to 24 -> "크리스마스 이브"
+        12 to 25 -> "크리스마스"
+        12 to 31 -> "한 해의 마지막 날"
+        else -> when (day.monthValue) {
+            3, 4, 5 -> "봄"
+            6, 7, 8 -> "여름"
+            9, 10, 11 -> "가을"
+            else -> "겨울"
+        }
+    }
+    val period = java.time.Period.between(day, today)
+    val ago = when {
+        period.years > 0 -> "${period.years}년 전"
+        period.months > 0 -> "${period.months}개월 전"
+        else -> "최근"
+    }
+    return "$ago $special"
+}
+
 /** 예: 오전 9:00, 오후 10:30 */
 fun timeLabel(hour: Int, minute: Int): String {
     val ampm = if (hour < 12) "오전" else "오후"

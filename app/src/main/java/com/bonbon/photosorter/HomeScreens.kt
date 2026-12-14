@@ -68,7 +68,7 @@ import java.time.LocalDate
 
 @Composable
 fun Thumb(photo: Photo?, modifier: Modifier = Modifier) {
-    Box(modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+    Box(modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
         if (photo != null) {
             AsyncImage(
                 model = photo.uri,
@@ -92,7 +92,7 @@ fun TopRow(title: String, onBack: () -> Unit, action: @Composable () -> Unit = {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(s: AppState) {
     val ctx = LocalContext.current
@@ -102,44 +102,58 @@ fun HomeScreen(s: AppState) {
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Text("추억정리", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(
+                "추억정리",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(Modifier.height(4.dp))
             // 항목 하나가 중간에서 잘리지 않게, 자리가 모자라면 항목 통째로 다음 줄로 넘김
             val parts = listOf(
                 "추억 ${s.photos.size}장",
-                "정리한 추억 ${s.photos.size - unreviewed}장",
-                "정리된 추억 무게 ${s.freedBytes.toMb()}",
+                "정리 ${s.photos.size - unreviewed}장",
+                "정리된 무게 ${s.freedBytes.toMb()}",
             )
             FlowRow {
                 parts.forEachIndexed { i, part ->
                     Text(
                         if (i < parts.lastIndex) "$part · " else part,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         softWrap = false,
                     )
                 }
             }
+            Spacer(Modifier.height(12.dp))
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "오늘의 무작위 날짜",
+                    "오늘의 추억",
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = {
-                    if (s.rerollNeedsAd()) askAd = true else s.reroll()
-                }) {
+                Surface(
+                    onClick = { if (s.rerollNeedsAd()) askAd = true else s.reroll() },
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
                     Text(
                         when {
                             Monetize.premium -> "🎲 다시 뽑기"
-                            s.freeRerollsLeft > 0 -> "🎲 다시 뽑기 (무료)"
-                            else -> "🎬 광고 보고 다시 뽑기"
-                        }
+                            s.freeRerollsLeft > 0 -> "🎲 다시 뽑기 · 무료"
+                            else -> "🎬 광고 보고 뽑기"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
             }
@@ -151,42 +165,90 @@ fun HomeScreen(s: AppState) {
                 }
             }
         } else if (s.picks.isEmpty()) {
-            item { Text("정리할 추억이 없어요 🎉") }
+            item { Text("정리할 추억이 없어요 🎉", Modifier.padding(vertical = 12.dp)) }
         }
         items(s.picks) { day -> DayCard(s, day) }
 
+        // 전체 정리 (가장 자주 쓰는 버튼이라 강조)
         item {
-            Card(onClick = { s.screen = Screen.Sort(null) }, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("전체 추억 정리하기", style = MaterialTheme.typography.titleMedium)
-                    Text("아직 안 본 추억 ${unreviewed}장 (최신순)")
+            Spacer(Modifier.height(6.dp))
+            Surface(
+                onClick = { s.screen = Screen.Sort(null) },
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "전체 추억 정리하기",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                        Text(
+                            "아직 안 본 추억 ${unreviewed}장 · 최신순",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
+                        )
+                    }
+                    Text("›", fontSize = 28.sp, color = MaterialTheme.colorScheme.onPrimary)
                 }
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Card(onClick = { s.screen = Screen.Trash }, modifier = Modifier.weight(1f)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("🗑 휴지통", style = MaterialTheme.typography.titleMedium)
-                        Text("${s.trash.size}장 · ${s.photos.filter { it.id in s.trash }.sumOf { it.size }.toMb()}")
-                    }
-                }
-                Card(onClick = { s.screen = Screen.Albums }, modifier = Modifier.weight(1f)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("📁 앨범", style = MaterialTheme.typography.titleMedium)
-                        Text("${s.albums.size}개")
-                    }
-                }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SmallTile(
+                    icon = "🗑",
+                    title = "휴지통",
+                    sub = "${s.trash.size}장 · ${s.photos.filter { it.id in s.trash }.sumOf { it.size }.toMb()}",
+                    onClick = { s.screen = Screen.Trash },
+                    modifier = Modifier.weight(1f),
+                )
+                SmallTile(
+                    icon = "📁",
+                    title = "앨범",
+                    sub = "${s.albums.size}개",
+                    onClick = { s.screen = Screen.Albums },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
+        // 매일 알림 시간
         item {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "매일 ${timeLabel(s.notifyHour, s.notifyMinute)}쯤, 과거 추억 중 무작위로 고른 날짜 3개가 각각 따로 알림으로 와요.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            TextButton(onClick = { showTime = true }) {
-                Text("⏰ 알림 시간 설정 (${timeLabel(s.notifyHour, s.notifyMinute)})")
+            Spacer(Modifier.height(6.dp))
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "매일 알림",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            "${timeLabel(s.notifyHour, s.notifyMinute)} · 무작위 날짜 3개",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Surface(
+                        onClick = { showTime = true },
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f),
+                    ) {
+                        Text(
+                            "변경",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                }
             }
         }
     }
@@ -376,18 +438,66 @@ fun NotifyTimeDialog(hour: Int, minute: Int, onDismiss: () -> Unit, onSave: (Int
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DayCard(s: AppState, day: LocalDate) {
     val list = s.byDay[day].orEmpty()
     val left = s.remainingOn(day)
-    Card(onClick = { s.screen = Screen.Sort(day) }, modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        onClick = { s.screen = Screen.Sort(day) },
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Thumb(list.firstOrNull { it.id !in s.reviewed } ?: list.firstOrNull(), Modifier.size(72.dp))
             Spacer(Modifier.width(16.dp))
-            Column {
-                Text(day.pretty(), style = MaterialTheme.typography.titleMedium)
-                Text(if (left == 0) "정리 완료 ✓" else "추억 ${list.size}장 · 남은 ${left}장")
+            Column(Modifier.weight(1f)) {
+                Text(
+                    memoryLabel(day),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+                Text(day.pretty(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    if (left == 0) "정리 완료 ✓" else "추억 ${list.size}장 · 남은 ${left}장",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+            Text("›", fontSize = 24.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** 메인의 작은 카드 (휴지통, 앨범) */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SmallTile(icon: String, title: String, sub: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = modifier,
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(32.dp).clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) { Text(icon, fontSize = 16.sp) }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    sub,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
     }
 }
