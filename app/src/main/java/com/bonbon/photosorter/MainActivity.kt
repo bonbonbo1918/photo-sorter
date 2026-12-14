@@ -32,6 +32,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -122,9 +125,15 @@ private val WarmLight = lightColorScheme(
     outlineVariant = Color(0xFFE0D5C5),
 )
 
+/** 앱 글씨 크기 배율 (1.2 = 기본보다 20% 크게). 폰 설정의 글자 크기 위에 곱해져요 */
+const val APP_FONT_SCALE = 1.2f
+
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) WarmDark else WarmLight, content = content)
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * APP_FONT_SCALE)) {
+        MaterialTheme(colorScheme = if (isSystemInDarkTheme()) WarmDark else WarmLight, content = content)
+    }
 }
 
 @Composable
